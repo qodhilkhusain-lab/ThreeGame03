@@ -1103,14 +1103,14 @@ function openStartModal(unitId) {
     const elapsedMinutes = Math.ceil((Date.now() - Number(unit.startTime || Date.now())) / 60000);
     durationNote.hidden = !editingRentalDuration;
     durationNote.textContent = unit.targetMinutes > 0
-      ? `Durasi berjalan ${formatDurationDetail((Date.now() - unit.startTime) / 1000)}. Durasi paket hanya dapat diperpanjang (minimal ${unit.targetMinutes} menit).`
+      ? `Durasi berjalan ${formatDurationDetail((Date.now() - unit.startTime) / 1000)}. Pilih LOSS untuk tarif proporsional sejak awal sesi (termasuk waktu berjalan), atau paket untuk memperpanjang durasi (minimal ${unit.targetMinutes} menit).`
       : `Mode LOSS sudah berjalan ${elapsedMinutes} menit. Durasi paket yang dipilih dihitung dari awal sesi, sehingga waktu yang sudah berjalan mengurangi sisa durasi.`;
   }
 
   // Reset duration button active
   document.querySelectorAll('.duration-buttons .d-btn').forEach(button => {
     button.classList.remove('selected');
-    button.disabled = editingRentalDuration && Number(unit.targetMinutes) > 0 && Number(button.dataset.mins) === 0;
+    button.disabled = false;
   });
   const def = document.querySelector(`.duration-buttons .d-btn[data-mins="${chosenDurationMinutes}"]`)
     || document.querySelector('.duration-buttons .d-btn[data-mins="0"]');
@@ -1204,12 +1204,12 @@ function confirmStartRental() {
 
   if (editingRentalDuration) {
     const elapsedMinutes = Math.ceil((Date.now() - Number(unit.startTime)) / 60000);
-    if (Number(unit.targetMinutes) > 0) {
-      unit.targetMinutes = chosenDurationMinutes > 0
-        ? Math.max(Number(unit.targetMinutes), chosenDurationMinutes, elapsedMinutes)
-        : Number(unit.targetMinutes);
+    if (chosenDurationMinutes <= 0) {
+      unit.targetMinutes = 0;
+    } else if (Number(unit.targetMinutes) > 0) {
+      unit.targetMinutes = Math.max(Number(unit.targetMinutes), chosenDurationMinutes, elapsedMinutes);
     } else {
-      unit.targetMinutes = chosenDurationMinutes > 0 ? chosenDurationMinutes : 0;
+      unit.targetMinutes = chosenDurationMinutes;
     }
     if (window.__nearFinishWarnedUnits) delete window.__nearFinishWarnedUnits[unit.id];
     if (window.__expiredUnitAlarms) delete window.__expiredUnitAlarms[unit.id];

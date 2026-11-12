@@ -10,7 +10,7 @@
 - Rincian sesi berjalan memisahkan menu dan rental yang sudah dibayar dari yang belum; pembayaran rental paket dapat dicatat di muka, sedangkan rental mode LOSS dibayar saat checkout.
 - Total pada rincian sesi berjalan hanya menghitung saldo yang belum dibayar.
 - Saat checkout, aplikasi menampilkan jumlah yang sudah dibayar dan sisa yang harus dibayar; pelunasan sisa dicatat otomatis tanpa memasukkan nominal manual. Jika masih ada tagihan pada transaksi yang sudah ditutup, pelunasan dapat dicatat dari tabel Riwayat & Keuangan.
-- Durasi paket pada sesi LOSS yang sedang berjalan dihitung sejak awal sesi, sehingga waktu yang sudah berjalan mengurangi sisa durasi paket. Paket berjalan yang sudah memiliki durasi tetap dapat diperpanjang tanpa mengubah waktu mulai.
+- Durasi paket yang dipilih pada sesi LOSS dihitung sejak awal sesi, sehingga waktu yang sudah berjalan mengurangi sisa durasi paket. Durasi paket yang sedang berjalan dapat diperpanjang atau diubah ke mode LOSS tanpa mengubah waktu mulai; pada mode LOSS, tarif dihitung proporsional dari seluruh waktu sesi.
 - Sesi berjalan dapat dipindahkan ke TV kosong yang dipilih dari rincian sesi. Waktu mulai, tarif, pesanan, dan pembayaran sesi tetap dibawa ke TV tujuan.
 - Rekap Excel/Word tetap memuat total transaksi, pembayaran diterima, dan rincian omzet per kategori.
 - Ringkasan Riwayat & Keuangan menampilkan biaya rental dan biaya menu/snack secara terpisah. Riwayat tetap memuat jumlah dibayar dan sisa tagihan untuk penagihan; rekap Excel juga memisahkan rincian penerimaan.
