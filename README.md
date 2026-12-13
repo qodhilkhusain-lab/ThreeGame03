@@ -1,5 +1,15 @@
 # ThreeGame03
 
+## Database bersama antar perangkat
+
+Data utama aplikasi disimpan oleh server pada `data.json`; `localStorage` browser hanya digunakan sebagai cache/lokal saat server tidak dapat diakses.
+
+1. Jalankan `npm start` pada satu komputer yang akan menjadi server database.
+2. Sambungkan perangkat lain ke jaringan yang sama, lalu buka aplikasi melalui alamat komputer server, misalnya `http://192.168.1.10:3000` (gunakan alamat IP dan port server Anda).
+3. Selalu gunakan alamat server yang sama di semua perangkat. Jangan membuka `index.html` langsung atau menjalankan server terpisah di tiap perangkat, karena datanya tidak akan berbagi.
+4. Perubahan riwayat, stok, dan unit yang sedang dipakai diperbarui otomatis pada perangkat lain sekitar setiap 2 detik. Pastikan indikator menyatakan data tersambung/tersinkron ke server; jika muncul peringatan offline, perubahan belum masuk ke database bersama.
+5. Cadangkan `data.json` secara berkala. Saat pindah perangkat, cukup buka alamat server yang sama; riwayat, stok, unit, dan shift akan dimuat dari data server.
+
 ## Fitur kasir
 
 - Menu dapat dipilih saat rental dimulai atau ditambahkan saat sesi berjalan. Menu yang belum dibayar dapat dipilih dan dibayar kemudian dari rincian sesi berjalan.

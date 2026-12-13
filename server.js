@@ -20,16 +20,19 @@ const MIME_TYPES = {
 };
 
 function readDbFromFile() {
-  try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    return JSON.parse(raw);
-  } catch (error) {
-    return { units: [], products: [], history: [] };
-  }
+  const raw = fs.readFileSync(DATA_FILE, 'utf8');
+  return JSON.parse(raw);
 }
 
 function writeDbToFile(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  const temporaryFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(temporaryFile, JSON.stringify(data, null, 2) + '\n', 'utf8');
+    fs.renameSync(temporaryFile, DATA_FILE);
+  } catch (error) {
+    if (fs.existsSync(temporaryFile)) fs.unlinkSync(temporaryFile);
+    throw error;
+  }
 }
 
 const server = http.createServer((req, res) => {
@@ -37,8 +40,14 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === '/api/db') {
     if (req.method === 'GET') {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify(readDbFromFile()));
+      try {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(readDbFromFile()));
+      } catch (error) {
+        console.error('Gagal membaca database:', error.message);
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, message: 'Database tidak dapat dibaca.' }));
+      }
       return;
     }
 
@@ -50,14 +59,31 @@ const server = http.createServer((req, res) => {
       });
 
       req.on('end', () => {
+        let parsed;
         try {
-          const parsed = JSON.parse(body || '{}');
+          parsed = JSON.parse(body || '{}');
+        } catch (error) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, message: 'Invalid JSON body' }));
+          return;
+        }
+
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+          || !Array.isArray(parsed.units) || !Array.isArray(parsed.products)
+          || !Array.isArray(parsed.history)) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, message: 'Invalid database structure' }));
+          return;
+        }
+
+        try {
           writeDbToFile(parsed);
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify({ ok: true }));
         } catch (error) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ ok: false, message: 'Invalid JSON body' }));
+          console.error('Gagal menyimpan database:', error.message);
+          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, message: 'Database tidak dapat disimpan.' }));
         }
       });
       return;

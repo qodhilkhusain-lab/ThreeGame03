@@ -1,52 +1,87 @@
 // Database state handling (JSON in localStorage)
 const STORAGE_KEY = 'RENTAL_PS_DB_V1';
+let serverWriteQueue = Promise.resolve();
+let pendingServerWrites = 0;
+let serverSyncInProgress = false;
+let serverConnected = false;
+let lastSyncError = '';
+let hasUnsentLocalChanges = false;
 
-// Seed Initial Data if empty
+function isValidDatabase(database) {
+  return database && typeof database === 'object' && !Array.isArray(database)
+    && Array.isArray(database.units)
+    && Array.isArray(database.products)
+    && Array.isArray(database.history);
+}
+
+function setSyncStatus(message, isError = false) {
+  const status = document.getElementById('syncStatus');
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('sync-status-error', isError);
+  status.hidden = !message;
+}
+
+function markServerOffline(error) {
+  serverConnected = false;
+  const message = error && error.message ? error.message : String(error);
+  if (lastSyncError !== message) console.error('Gagal menyinkronkan database ke server.', error);
+  lastSyncError = message;
+  setSyncStatus('Sinkronisasi gagal. Data hanya ada di perangkat ini; periksa koneksi/server sebelum pindah perangkat.', true);
+}
+
 async function initDatabase() {
   const existing = localStorage.getItem(STORAGE_KEY);
-  if (!existing) {
-    try {
-      const resp = await fetch('/api/db');
-      if (resp.ok) {
-        const seed = await resp.json();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-        return;
-      }
-    } catch (e) {
-      // ignore and fallback below
-    }
+  try {
+    const response = await fetch('/api/db');
+    if (!response.ok) throw new Error(`Server database returned ${response.status}`);
+    const database = await response.json();
+    if (!isValidDatabase(database)) throw new Error('Server database response is invalid');
 
-    try {
-      const resp = await fetch('data.json');
-      const seed = await resp.json();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return;
-    } catch (e) {
-      // Fallback if opened without local HTTP server
-      const defaultData = {
-        units: [
-          { id: "u1", name: "PS 4 #1", type: "PS4", ratePerHour: 8000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
-          { id: "u2", name: "PS 4 #2", type: "PS4", ratePerHour: 8000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
-          { id: "u3", name: "PS 3 #1", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
-          { id: "u4", name: "PS 3 #2", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
-          { id: "u5", name: "PS 3 #3", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
-          { id: "u6", name: "PS 3 #4", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] }
-        ],
-        products: [
-          { id: "p1", name: "Kopi Hitam / Tubruk", category: "Minuman", price: 4000, stock: 25 },
-          { id: "p2", name: "Es Teh Manis", category: "Minuman", price: 3000, stock: 50 },
-          { id: "p3", name: "Nutrisari / Jeruk Dingin", category: "Minuman", price: 4000, stock: 30 },
-          { id: "p4", name: "Mie Instan Rebus / Goreng", category: "Makanan", price: 7000, stock: 20 },
-          { id: "p5", name: "Mie Instan + Telur", category: "Makanan", price: 10000, stock: 15 },
-          { id: "p6", name: "Keripik / Snack Ringan", category: "Snack", price: 2000, stock: 40 }
-        ],
-        history: [],
-        expenses: [],
-        shifts: []
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
-    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+    serverConnected = true;
+    lastSyncError = '';
+    setSyncStatus('Data tersambung ke database server.');
+    return;
+  } catch (error) {
+    markServerOffline(error);
+    setSyncStatus('Offline: data hanya tersimpan di perangkat ini dan belum tersinkron ke perangkat lain.', true);
   }
+
+  if (existing) return;
+
+  try {
+    const response = await fetch('data.json');
+    if (!response.ok) throw new Error(`Seed database returned ${response.status}`);
+    const seed = await response.json();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    return;
+  } catch (error) {
+    console.error('Gagal memuat data awal aplikasi.', error);
+  }
+
+  const defaultData = {
+    units: [
+      { id: "u1", name: "PS 4 #1", type: "PS4", ratePerHour: 8000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
+      { id: "u2", name: "PS 4 #2", type: "PS4", ratePerHour: 8000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
+      { id: "u3", name: "PS 3 #1", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
+      { id: "u4", name: "PS 3 #2", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
+      { id: "u5", name: "PS 3 #3", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] },
+      { id: "u6", name: "PS 3 #4", type: "PS3", ratePerHour: 5000, status: "ready", startTime: null, targetMinutes: 0, orderItems: [] }
+    ],
+    products: [
+      { id: "p1", name: "Kopi Hitam / Tubruk", category: "Minuman", price: 4000, stock: 25 },
+      { id: "p2", name: "Es Teh Manis", category: "Minuman", price: 3000, stock: 50 },
+      { id: "p3", name: "Nutrisari / Jeruk Dingin", category: "Minuman", price: 4000, stock: 30 },
+      { id: "p4", name: "Mie Instan Rebus / Goreng", category: "Makanan", price: 7000, stock: 20 },
+      { id: "p5", name: "Mie Instan + Telur", category: "Makanan", price: 10000, stock: 15 },
+      { id: "p6", name: "Keripik / Snack Ringan", category: "Snack", price: 2000, stock: 40 }
+    ],
+    history: [],
+    expenses: [],
+    shifts: []
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
 }
 
 function getDB() {
@@ -70,20 +105,82 @@ function saveDB(data) {
     return false;
   }
 
-  try {
-    fetch('/api/db', {
+  hasUnsentLocalChanges = true;
+  pendingServerWrites += 1;
+  const databaseSnapshot = JSON.stringify(data);
+  serverWriteQueue = serverWriteQueue.then(async () => {
+    const response = await fetch('/api/db', {
       method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(data)
-    }).catch(() => {
-      // ignore when run without local server
+      headers: { 'Content-Type': 'application/json' },
+      body: databaseSnapshot
     });
-  } catch (error) {
-    // ignore when browser environment does not allow fetch
-  }
+    if (!response.ok) throw new Error(`Server database returned ${response.status}`);
+    serverConnected = true;
+    lastSyncError = '';
+    if (pendingServerWrites === 1 && localStorage.getItem(STORAGE_KEY) === databaseSnapshot) {
+      hasUnsentLocalChanges = false;
+      setSyncStatus('Data tersimpan dan tersinkron ke database server.');
+    }
+  }).catch(error => {
+    markServerOffline(error);
+  }).finally(() => {
+    pendingServerWrites -= 1;
+  });
   return true;
+}
+
+function renderSynchronizedView() {
+  if (document.querySelector('.modal-overlay.open')) return;
+
+  const activeTab = document.querySelector('.tab-content.active');
+  if (!activeTab) return;
+  if (activeTab.id === 'tab-kasir') {
+    renderUnits();
+    return;
+  }
+  if (activeTab.id === 'tab-riwayat') {
+    renderHistory();
+    return;
+  }
+  if (activeTab.id === 'tab-admin') {
+    renderAdminProducts();
+    renderAdminUnits();
+    renderAdminDateData();
+  }
+}
+
+async function refreshDatabaseFromServer() {
+  if (serverSyncInProgress) return;
+  serverSyncInProgress = true;
+  const localSnapshot = localStorage.getItem(STORAGE_KEY);
+  const wasConnected = serverConnected;
+
+  try {
+    const response = await fetch('/api/db', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Server database returned ${response.status}`);
+    const database = await response.json();
+    if (!isValidDatabase(database)) throw new Error('Server database response is invalid');
+
+    serverConnected = true;
+    lastSyncError = '';
+    if (pendingServerWrites > 0 || hasUnsentLocalChanges) return;
+    if (document.querySelector('.modal-overlay.open')) return;
+    if (localStorage.getItem(STORAGE_KEY) !== localSnapshot) return;
+
+    const remoteSnapshot = JSON.stringify(database);
+    const currentSnapshot = localSnapshot ? JSON.stringify(JSON.parse(localSnapshot)) : null;
+    if (remoteSnapshot !== currentSnapshot) {
+      localStorage.setItem(STORAGE_KEY, remoteSnapshot);
+      setSyncStatus('Data diperbarui otomatis dari server.');
+      renderSynchronizedView();
+    } else if (!wasConnected) {
+      setSyncStatus('Data tersambung ke database server.');
+    }
+  } catch (error) {
+    markServerOffline(error);
+  } finally {
+    serverSyncInProgress = false;
+  }
 }
 
 function productStockValue(product) {
@@ -3299,4 +3396,5 @@ window.addEventListener('DOMContentLoaded', async () => {
     expenseDate.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   }
   switchTab('kasir');
+  window.setInterval(refreshDatabaseFromServer, 2000);
 });

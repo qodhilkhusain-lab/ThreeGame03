@@ -245,6 +245,31 @@
   ],
   "history": [
     {
+      "id": "TRX-811962",
+      "date": "13/12/2026 22.46",
+      "shiftId": "SHIFT-1791611674345-5c633f",
+      "attendantName": "aku",
+      "unitName": "TV 01",
+      "durationText": "2 jam (Paket) · 0 menit dimainkan • 22.46 - 22.46",
+      "startTime": 1797176795305,
+      "endTime": 1797176811961,
+      "rentalCost": 10000,
+      "itemsCost": 0,
+      "items": [],
+      "totalCost": 10000,
+      "paidAmount": 10000,
+      "remainingAmount": 0,
+      "payments": [
+        {
+          "amount": 10000,
+          "method": "Tunai",
+          "type": "checkout",
+          "timestamp": 1797176811962
+        }
+      ],
+      "paymentMethod": "Tunai"
+    },
+    {
       "id": "TRX-223696",
       "date": "12/11/2026 20.30",
       "shiftId": "SHIFT-1791611674345-5c633f",
